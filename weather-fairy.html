@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>날씨 알리미</title>
+<style>
+  :root {
+    --bg: #121417;
+    --surface: #1b1f24;
+    --surface-raised: #21262d;
+    --border: #2c333b;
+    --text: #e4e6eb;
+    --text-muted: #9ba1ab;
+    --accent-warm: #f2a93b;
+    --accent-cold: #5b9bd5;
+    --accent-alert: #e5534b;
+    --accent-good: #4cb782;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    line-height: 1.6;
+  }
+
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+
+  header.top {
+    margin-bottom: 24px;
+  }
+
+  header.top h1 {
+    font-size: 1.6rem;
+    margin: 0 0 4px;
+    letter-spacing: -0.02em;
+  }
+
+  header.top p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.92rem;
+  }
+
+  nav.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  nav.tabs button {
+    flex: 1;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  nav.tabs button.active {
+    background: var(--surface-raised);
+    color: var(--text);
+    border-color: var(--accent-warm);
+  }
+
+  nav.tabs button:hover {
+    color: var(--text);
+  }
+
+  section.region {
+    display: none;
+  }
+
+  section.region.active {
+    display: block;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .card h2 {
+    margin: 0 0 14px;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .today-summary {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .today-summary .icon {
+    font-size: 3rem;
+    line-height: 1;
+  }
+
+  .today-summary .info .location {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+  }
+
+  .today-summary .info .condition {
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+
+  .today-summary .info .temp {
+    color: var(--accent-warm);
+    font-weight: 700;
+  }
+
+  .today-summary .info .hi-lo {
+    font-size: 0.86rem;
+    margin-top: 4px;
+    color: var(--text-muted);
+  }
+
+  .today-summary .info .hi-lo .hi { color: var(--accent-warm); font-weight: 600; }
+  .today-summary .info .hi-lo .lo { color: var(--accent-cold); font-weight: 600; }
+
+  .hourly-strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+
+  .hourly-strip::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .hourly-strip::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+  }
+
+  .hour-card {
+    flex: 0 0 auto;
+    min-width: 60px;
+    background: var(--surface-raised);
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+
+  .hour-card.now {
+    border: 1px solid var(--accent-warm);
+  }
+
+  .hour-card .time {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .hour-card .icon {
+    font-size: 1.5rem;
+    margin-bottom: 6px;
+  }
+
+  .hour-card .temp {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .compare-grid .col-label {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-align: left;
+  }
+
+  .compare-grid .metric {
+    background: var(--surface-raised);
+    border-radius: 10px;
+    padding: 10px 6px;
+    font-size: 0.9rem;
+  }
+
+  .compare-grid .metric .label {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    margin-bottom: 4px;
+  }
+
+  .compare-grid .metric.today {
+    border: 1px solid var(--accent-warm);
+  }
+
+  .changes {
+    background: rgba(242, 169, 59, 0.08);
+    border: 1px solid rgba(242, 169, 59, 0.35);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.9rem;
+  }
+
+  .changes ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+  }
+
+  .changes li {
+    margin-bottom: 4px;
+  }
+
+  .outfit .summary {
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+  }
+
+  .outfit .accessory {
+    display: inline-block;
+    background: var(--surface-raised);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.88rem;
+    margin: 2px 6px 2px 0;
+    color: var(--accent-warm);
+    border: 1px solid rgba(242, 169, 59, 0.3);
+  }
+
+  .commute {
+    color: var(--accent-cold);
+    font-size: 0.92rem;
+  }
+
+  .satisfaction .gauge-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .gauge-track {
+    flex: 1;
+    height: 10px;
+    background: var(--surface-raised);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-good), #7fd9ab);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+  }
+
+  .gauge-value {
+    font-weight: 700;
+    color: var(--accent-good);
+    font-size: 1.1rem;
+    min-width: 56px;
+    text-align: right;
+  }
+
+  .gauge-note {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    margin: -10px 0 16px;
+  }
+
+  .feedback-prompt {
+    font-size: 0.92rem;
+    margin-bottom: 10px;
+  }
+
+  .feedback-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .feedback-buttons button {
+    flex: 1;
+    min-width: 110px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    color: var(--text);
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .feedback-buttons button:hover {
+    border-color: var(--accent-good);
+  }
+
+  .feedback-buttons button:active {
+    transform: scale(0.97);
+  }
+
+  .feedback-ack {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: var(--accent-good);
+    min-height: 1.2em;
+  }
+
+  .alert-banner {
+    background: rgba(229, 83, 75, 0.12);
+    border: 1px solid rgba(229, 83, 75, 0.5);
+    color: var(--accent-alert);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.88rem;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .alert-banner.show {
+    display: block;
+  }
+
+  footer.note {
+    margin-top: 24px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <h1>🌙 날씨 알리미</h1>
+      <p>2026-06-07(일) · 매일 22:00 / 06:00 / 08:00 자동 갱신 · 샘플 데이터로 구성된 프로토타입입니다</p>
+    </header>
+
+    <div id="alert-banner" class="alert-banner">🚨 긴급 특보가 발효되면 이 자리에 즉시 안내가 표시됩니다.</div>
+
+    <nav class="tabs">
+      <button class="active" data-region="seoul">서울 · 황학동</button>
+      <button data-region="busan">부산 · 좌동</button>
+    </nav>
+
+    <!-- 서울 -->
+    <section class="region active" id="region-seoul"></section>
+
+    <!-- 부산 -->
+    <section class="region" id="region-busan"></section>
+
+    <footer class="note">데이터 출처: 기상청 단기예보 API · OpenWeatherMap · 에어코리아 (현재는 샘플 데이터 표시 중)</footer>
+  </div>
+
+<script>
+  const weatherData = {
+    seoul: {
+      location: "서울 중구 황학동",
+      today: {
+        date: "06-07 (일)", icon: "☀️", condition: "맑음",
+        temp: 26, feels: 28, high: 27, low: 19, rain: 10, wind: "산들바람", uv: "높음", dust: "보통",
+        hourly: [
+          { time: "06시", icon: "🌙", temp: 19 },
+          { time: "09시", icon: "🌤️", temp: 22, now: true },
+          { time: "12시", icon: "☀️", temp: 26 },
+          { time: "15시", icon: "☀️", temp: 27 },
+          { time: "18시", icon: "🌇", temp: 25 },
+          { time: "21시", icon: "🌙", temp: 21 },
+          { time: "00시", icon: "🌙", temp: 19 }
+        ]
+      },
+      yesterday: { date: "06-06 (토)", icon: "⛅", condition: "구름 많음", temp: 23, feels: 24, rain: 30, wind: "약한 바람", uv: "보통", dust: "보통" },
+      changes: [
+        "기온이 어제보다 3도 올라 한낮엔 꽤 더울 수 있어요",
+        "자외선지수가 '보통'에서 '높음'으로 바뀌었어요 — 선글라스 챙기세요"
+      ],
+      outfitSummary: "오늘은 반팔에 가벼운 면바지 정도면 충분해요 🌞",
+      accessories: ["☀️ 선글라스 필수예요, 눈부심 주의"],
+      commute: "🚶 출근 이동시간대(08:50~09:10)엔 비 소식 없어요, 우산 걱정 없이 나서세요",
+      satisfaction: 86,
+      feedbackCount: 7
+    },
+    busan: {
+      location: "부산 해운대구 좌동",
+      today: {
+        date: "06-07 (일)", icon: "🌧️", condition: "흐리고 비",
+        temp: 21, feels: 20, high: 21, low: 18, rain: 70, wind: "강한 바람", uv: "낮음", dust: "좋음",
+        hourly: [
+          { time: "06시", icon: "☁️", temp: 18 },
+          { time: "09시", icon: "🌧️", temp: 19, now: true },
+          { time: "12시", icon: "🌧️", temp: 20 },
+          { time: "15시", icon: "🌧️", temp: 21 },
+          { time: "18시", icon: "🌧️", temp: 20 },
+          { time: "21시", icon: "☁️", temp: 19 },
+          { time: "00시", icon: "☁️", temp: 18 }
+        ]
+      },
+      yesterday: { date: "06-06 (토)", icon: "☁️", condition: "흐림", temp: 22, feels: 22, rain: 20, wind: "약한 바람", uv: "보통", dust: "좋음" },
+      changes: [
+        "어젯밤엔 흐림 예보였는데 오늘 아침 비 소식으로 바뀌었어요 ☔",
+        "바람이 어제보다 강해져 우산이 뒤집히기 쉬우니 주의하세요"
+      ],
+      outfitSummary: "가벼운 가디건이나 바람막이 하나 챙기면 딱 좋은 날씨예요 🍃",
+      accessories: ["☔ 우산 필수예요, 바람도 강하니 튼튼한 우산으로"],
+      commute: "🚶 오늘은 이동시간대 내내 비가 이어질 예정이니 우산은 꼭 챙기세요",
+      satisfaction: 79,
+      feedbackCount: 5
+    }
+  };
+
+  const feedbackOptions = [
+    { key: "good",  label: "딱 좋았어요 😊" },
+    { key: "hot",   label: "너무 더웠어요 🥵" },
+    { key: "cold",  label: "너무 추웠어요 🥶" }
+  ];
+
+  function metricRow(label, unit, today, yesterday) {
+    return `
+      <div class="col-label">${label}</div>
+      <div class="metric">
+        <div class="label">어제</div>
+        <div>${yesterday}${unit}</div>
+      </div>
+      <div class="metric today">
+        <div class="label">오늘</div>
+        <div>${today}${unit}</div>
+      </div>
+    `;
+  }
+
+  function hourCard(h) {
+    return `
+      <div class="hour-card ${h.now ? "now" : ""}">
+        <div class="time">${h.now ? "지금" : h.time}</div>
+        <div class="icon">${h.icon}</div>
+        <div class="temp">${h.temp}°</div>
+      </div>
+    `;
+  }
+
+  function renderRegion(region, data) {
+    const t = data.today;
+    const y = data.yesterday;
+
+    return `
+      <div class="card today-summary">
+        <div class="icon">${t.icon}</div>
+        <div class="info">
+          <div class="location">${data.location} · ${t.date}</div>
+          <div class="condition">${t.condition} <span class="temp">${t.temp}°C</span></div>
+          <div class="hi-lo"><span class="hi">▲ 최고 ${t.high}°</span> · <span class="lo">▼ 최저 ${t.low}°</span></div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">체감 ${t.feels}°C · 강수확률 ${t.rain}% · ${t.wind}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🕐 시간대별 날씨</h2>
+        <div class="hourly-strip">
+          ${t.hourly.map(hourCard).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📊 오늘 vs 어제</h2>
+        <div class="compare-grid">
+          <div></div><div class="col-label" style="text-align:center; color: var(--text-muted);">어제 (${y.date})</div><div class="col-label" style="text-align:center; color: var(--accent-warm);">오늘 (${t.date})</div>
+          ${metricRow("기온", "°C", t.temp, y.temp)}
+          ${metricRow("체감온도", "°C", t.feels, y.feels)}
+          ${metricRow("강수확률", "%", t.rain, y.rain)}
+        </div>
+      </div>
+
+      <div class="card changes">
+        <strong>🔍 어제 대비 달라진 점</strong>
+        <ul>
+          ${data.changes.map(c => `<li>${c}</li>`).join("")}
+        </ul>
+      </div>
+
+      <div class="card outfit">
+        <h2>👕 오늘의 옷차림 추천</h2>
+        <div class="summary">${data.outfitSummary}</div>
+        <div>
+          ${data.accessories.map(a => `<span class="accessory">${a}</span>`).join("")}
+        </div>
+        <p class="commute" style="margin-top: 14px; margin-bottom: 0;">${data.commute}</p>
+      </div>
+
+      <div class="card satisfaction" data-region="${region}">
+        <h2>✨ 추천 만족도</h2>
+        <div class="gauge-wrap">
+          <div class="gauge-track"><div class="gauge-fill" style="width: ${data.satisfaction}%;"></div></div>
+          <div class="gauge-value">${data.satisfaction}%</div>
+        </div>
+        <p class="gauge-note">최근 7일간 쌓인 ${data.feedbackCount}건의 반응을 기반으로 계산돼요. 반응이 쌓일수록 추천 기준이 자동으로 더 정교해집니다.</p>
+        <p class="feedback-prompt">오늘 추천, 입어보니 어떠셨어요?</p>
+        <div class="feedback-buttons">
+          ${feedbackOptions.map(opt => `<button data-feedback="${opt.key}">${opt.label}</button>`).join("")}
+        </div>
+        <p class="feedback-ack"></p>
+      </div>
+    `;
+  }
+
+  document.getElementById("region-seoul").innerHTML = renderRegion("seoul", weatherData.seoul);
+  document.getElementById("region-busan").innerHTML = renderRegion("busan", weatherData.busan);
+
+  // 탭 전환
+  document.querySelectorAll("nav.tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll("section.region").forEach(s => s.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(`region-${btn.dataset.region}`).classList.add("active");
+    });
+  });
+
+  // 피드백 버튼 — 실제 구현에서는 /api/feedback 으로 POST되어 DB에 누적되고,
+  // 누적치가 사용자 보정값을 조정해 다음 추천부터 반영됩니다.
+  // 이 프로토타입에서는 클릭 시 안내 문구와 게이지의 즉각적인 변화로 그 흐름을 미리 보여줍니다.
+  document.querySelectorAll(".satisfaction").forEach(card => {
+    const region = card.dataset.region;
+    const ack = card.querySelector(".feedback-ack");
+    const fill = card.querySelector(".gauge-fill");
+    const value = card.querySelector(".gauge-value");
+    let current = weatherData[region].satisfaction;
+
+    card.querySelectorAll("[data-feedback]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.feedback;
+        if (key === "good") {
+          current = Math.min(100, current + 1);
+          ack.textContent = "감사합니다! 오늘 추천이 잘 맞았다는 걸 기억해둘게요 🙏";
+        } else {
+          current = Math.max(0, current - 1);
+          ack.textContent = "알려주셔서 감사해요. 다음 추천 기준을 조금 더 조정해볼게요 🔧";
+        }
+        fill.style.width = `${current}%`;
+        value.textContent = `${current}%`;
+      });
+    });
+  });
+</script>
+</body>
+</html>
